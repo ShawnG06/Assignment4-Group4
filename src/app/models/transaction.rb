@@ -9,7 +9,7 @@ class Transaction < ApplicationRecord
     foreign_key: "tickersymbol"
 
   validates :transactiontype,
-    inclusion: { in %W[BUY SELL]  }
+    inclusion: { in: %W[BUY SELL]  }
 
   validates :quantity, numericality: { greater_than: 0  }
 

@@ -5,11 +5,11 @@ class AnnualRevenueReport < ApplicationRecord
   belongs_to :company,
     foreign_key: "companyid"
 
-  has_man :revenue_analyses,
+  has_many :revenue_analyses,
     foreign_key: "revenueid"
 
   has_many :ai_analyses,
-    through: revenue_analyses
+    through: :revenue_analyses
 
   validates :fiscalyear,
     numericality: { only_integer: true, greater_than_or_equal_to: 1900  }

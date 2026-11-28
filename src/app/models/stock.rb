@@ -15,7 +15,7 @@ class Stock < ApplicationRecord
     foreign_key: "tickersymbol"
   
   has_many :users,
-    throughL :holdings
+    through: :holdings
 
   validates :tickersymbol,
     presence: true,
@@ -23,14 +23,13 @@ class Stock < ApplicationRecord
     length: {maximum: 10}
   
   validates :exchange,
-    inclusion: { in %w[NYSE NASDAQ TSX LSE]  
-    }
+    inclusion: { in: %w[NYSE NASDAQ TSX LSE]  }
 
   before_validation :normalize_ticker
 
   private
 
   def normalize_ticker
-    self.self.tickersymbol = tickersymbol.to_s.strip.upcase
+    self.tickersymbol = tickersymbol.to_s.strip.upcase
   end
 end

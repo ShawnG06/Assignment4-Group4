@@ -9,12 +9,12 @@ class User < ApplicationRecord
     foreign_key: "email"
 
   has_many :stocks,
-    through :holdings
+    through: :holdings
   
   validates :email,
     presence: true,
     uniqueness: {case_sensitive: false},
-    format:{with: URI::MailTo::EMAIL_REGEXP}
+    format: {with: URI::MailTo::EMAIL_REGEXP},
     length: {maximum: 255}
 
   validates :passwordhash,

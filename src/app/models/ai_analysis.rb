@@ -9,7 +9,7 @@ class AiAnalysis < ApplicationRecord
     foreign_key: "analysisuuid"
 
   has_many :annual_revenue_reports,
-    through :revenue_analyses
+    through: :revenue_analyses
 
   validates :predictedprice,
     numericality: { greater_than: 0  }
