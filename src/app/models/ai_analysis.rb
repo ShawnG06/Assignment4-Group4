@@ -1,5 +1,5 @@
 class AiAnalysis < ApplicationRecord
-  self.table_name = "aianalysis"
+  self.table_name = "aianalyses"
   self.primary_key = "analysisuuid"
   
   belongs_to :stock,
