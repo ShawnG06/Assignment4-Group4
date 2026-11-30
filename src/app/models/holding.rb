@@ -18,8 +18,9 @@ class Holding < ApplicationRecord
   validates :averageprice,
     numericality: { greater_than_or_equal_to: 0  }
 
-  validates :holdingsname,
-    length: {maximum: 100},
+  validates :holdingname,
+    length: { maximum: 100 },
     allow_nil: true
+
 
 end

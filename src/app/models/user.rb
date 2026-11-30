@@ -8,8 +8,13 @@ class User < ApplicationRecord
   has_many :transactions,
     foreign_key: "email"
 
+  has_many :holdings,
+    foreign_key: "email",
+    dependent: :restrict_with_exception
+
   has_many :stocks,
     through: :holdings
+
   
   validates :email,
     presence: true,

@@ -12,10 +12,7 @@ class ApplicationQuery
   end
 
   def select_all(sql, binds = [])
-    execute(
-      sql,
-      binds
-    ).to_a
+    execute(sql, binds).to_a
   end
 
   def select_one(sql, binds = [])
@@ -27,13 +24,11 @@ class ApplicationQuery
       name.to_s,
       value,
       ActiveRecord::Type.lookup(type)
-   )
+    )
   end
 
   def search_pattern(value)
-    escaped = ActiveRecord::Base.sanitize_sql_like(
-      value.to_s.strip
-    )
+    escaped = ActiveRecord::Base.sanitize_sql_like(value.to_s.strip)
     "%#{escaped}%"
   end
 end
