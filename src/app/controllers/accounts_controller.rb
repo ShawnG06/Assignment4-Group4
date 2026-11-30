@@ -1,6 +1,8 @@
 class AccountsController < ApplicationController
+  before_action :authenticate_api_token!, only: :create
+
   def index
-    search = params[:search].to_s
+    search = params.fetch(:search, "").to_s
     accounts = AccountQuery.new.search(search: search)
 
     render json: {
@@ -26,11 +28,13 @@ class AccountsController < ApplicationController
   end
 
   def create
+    attrs = account_params
+
     result = CreateUserService.call(
-      email: params[:email],
-      password: params[:password],
-      role_name: params[:role_name],
-      balance: params[:balance].presence || 0
+      email: attrs[:email],
+      password: attrs[:password],
+      role_name: attrs[:role_name],
+      balance: attrs[:balance].presence || 0
     )
 
     user = result[:user]
@@ -39,5 +43,16 @@ class AccountsController < ApplicationController
       message: "Created account #{user.email}",
       account: AccountQuery.new.find(email: user.email)
     }, status: :created
+  end
+
+  private
+
+  def account_params
+    params.permit(
+      :email,
+      :password,
+      :role_name,
+      :balance
+    )
   end
 end

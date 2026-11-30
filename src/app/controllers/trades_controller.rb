@@ -1,11 +1,15 @@
 class TradesController < ApplicationController
+  before_action :authenticate_api_token!
+
   def create
+    attrs = trade_params
+
     result = TradeService.call(
-      email: params[:email],
-      ticker: params[:ticker],
-      transaction_type: params[:transaction_type],
-      quantity: params[:quantity],
-      price: params[:price]
+      email: attrs[:email],
+      ticker: attrs[:ticker],
+      transaction_type: attrs[:transaction_type],
+      quantity: attrs[:quantity],
+      price: attrs[:price]
     )
 
     trade = result[:transaction]
@@ -31,5 +35,17 @@ class TradesController < ApplicationController
         averageprice: result[:holding].averageprice
       }
     }, status: :created
+  end
+
+  private
+
+  def trade_params
+    params.permit(
+      :email,
+      :ticker,
+      :transaction_type,
+      :quantity,
+      :price
+    )
   end
 end

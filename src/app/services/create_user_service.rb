@@ -1,6 +1,6 @@
-require "digest"
-
 class CreateUserService < ApplicationService
+  MIN_PASSWORD_LENGTH = 8
+
   def initialize(email:, password:, role_name:, balance: 0)
     @email = email.to_s.strip.downcase
     @password = password.to_s
@@ -16,7 +16,7 @@ class CreateUserService < ApplicationService
 
       user = User.create!(
         email: @email,
-        passwordhash: Digest::SHA256.hexdigest(@password),
+        passwordhash: PasswordHasher.hash(@password),
         balance: @balance,
         rolename: @role_name,
         createdat: Time.current,
@@ -44,6 +44,7 @@ class CreateUserService < ApplicationService
   def validate_inputs!
     raise Error, "Email is required" if @email.blank?
     raise Error, "Password is required" if @password.blank?
+    raise Error, "Password must be at least #{MIN_PASSWORD_LENGTH} characters" if @password.length < MIN_PASSWORD_LENGTH
     raise Error, "Role is required" if @role_name.blank?
     raise Error, "Balance cannot be negative" if @balance.negative?
   end

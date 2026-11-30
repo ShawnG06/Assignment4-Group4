@@ -27,5 +27,13 @@ module Src
     config.active_record.schema_format = :sql
     config.active_record.dump_schema_after_migration = false
 
+    # Baseline browser/API hardening headers.
+    config.action_dispatch.default_headers.merge!(
+      "X-Frame-Options" => "DENY",
+      "X-Content-Type-Options" => "nosniff",
+      "X-Permitted-Cross-Domain-Policies" => "none",
+      "Referrer-Policy" => "no-referrer"
+    )
   end
 end
+
