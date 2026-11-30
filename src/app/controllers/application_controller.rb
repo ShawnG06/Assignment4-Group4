@@ -1,7 +1,18 @@
-class ApplicationController < ActionController::Base
-  # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
-  allow_browser versions: :modern
+class ApplicationController < ActionController::API
+  rescue_from ArgumentError, with: :handle_user_facing_error
+  rescue_from ApplicationService::Error, with: :handle_user_facing_error
+  rescue_from ActiveRecord::StatementInvalid, with: :handle_database_error
 
-  # Changes to the importmap will invalidate the etag for HTML responses
-  stale_when_importmap_changes
+  private
+
+  def handle_user_facing_error(error)
+    render json: { error: error.message }, status: :unprocessable_entity
+  end
+
+  def handle_database_error(error)
+    render json: {
+      error: "A database error occurred",
+      detail: error.cause&.message || error.message
+    }, status: :unprocessable_entity
+  end
 end
