@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <title>PredictaTrade | Stock Research &amp; Trading</title>
+    <link rel="stylesheet" href="/app.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="/app.html" aria-label="PredictaTrade home">
+          <span class="brand-mark" aria-hidden="true">P</span>
+          <span><strong>PredictaTrade</strong><small>Research workspace</small></span>
+        </a>
+
+        <p class="nav-label">Workspace</p>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" type="button" data-view="stocks"><span class="nav-icon">⌕</span>Explore stocks</button>
+          <button class="nav-link" type="button" data-view="stock-history"><span class="nav-icon">↗</span>Price history</button>
+          <button class="nav-link" type="button" data-view="portfolio"><span class="nav-icon">▤</span>Portfolio</button>
+          <button class="nav-link" type="button" data-view="transactions"><span class="nav-icon">↔</span>Trade history</button>
+          <button class="nav-link" type="button" data-view="financials"><span class="nav-icon">▥</span>Company financials</button>
+          <button class="nav-link" type="button" data-view="analyses"><span class="nav-icon">✳</span>AI analyses</button>
+          <button class="nav-link" type="button" data-view="trade"><span class="nav-icon">＋</span>Place a trade</button>
+          <button class="nav-link" type="button" data-view="accounts"><span class="nav-icon">◎</span>Accounts</button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="demo-card">
+            <span class="eyebrow">DEMO ACCOUNT</span>
+            <strong>alice@example.com</strong>
+            <p>Use this account to explore portfolio and trade history.</p>
+            <button class="text-button" type="button" data-use-demo="alice@example.com">Use demo account <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="sidebar-footnote">SE 3309 · Group 4<br>Database application demo</p>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="menu-button" id="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+          <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-divider">/</span><strong id="current-page-name">Explore stocks</strong></div>
+          <div class="topbar-right">
+            <label class="token-field" for="api-token">
+              <span>API token</span>
+              <input id="api-token" type="password" autocomplete="off" placeholder="Enter API_TOKEN for writes" aria-describedby="token-help">
+            </label>
+            <span class="status-pill"><span class="status-dot"></span>Demo mode</span>
+          </div>
+        </header>
+
+        <div class="content-wrap">
+          <section class="welcome-banner" aria-labelledby="welcome-title">
+            <div>
+              <p class="eyebrow">PREDICTATRADE · GROUP 4</p>
+              <h1 id="welcome-title">Research the market.<br><span>Make informed moves.</span></h1>
+              <p class="welcome-copy">Explore historic prices, compare company performance, review AI analysis, and manage a simulated stock portfolio.</p>
+            </div>
+            <div class="welcome-stat" aria-label="Available application features">
+              <span class="welcome-stat-number">08</span>
+              <span>database-backed<br>workflows</span>
+            </div>
+          </section>
+
+          <p id="token-help" class="helper-text token-help">Read-only features work without a token. For trades and account creation, enter the API_TOKEN configured in <code>src/.env</code>.</p>
+          <div id="global-notice" class="global-notice" role="status" aria-live="polite" hidden></div>
+
+          <section class="view-panel active" id="view-stocks" data-panel="stocks" aria-labelledby="stocks-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">MARKET DIRECTORY</p><h2 id="stocks-title">Explore stocks</h2><p>Search the catalogue by ticker or company, then open a stock to review its historical prices.</p></div>
+              <span class="section-icon" aria-hidden="true">⌕</span>
+            </div>
+            <form class="filter-form" id="stocks-form">
+              <label>Company or ticker<input name="search" type="search" placeholder="e.g. AAPL or Apple"></label>
+              <label>Sector<select name="sector" id="stock-sector"><option value="">All sectors</option></select></label>
+              <label>Exchange<select name="exchange" id="stock-exchange"><option value="">All exchanges</option></select></label>
+              <button class="button button-primary" type="submit">Search stocks <span aria-hidden="true">→</span></button>
+            </form>
+            <div class="result-heading"><div><h3>Matching stocks</h3><p id="stocks-count">Search the database to see results.</p></div><span class="result-chip">Stock + company data</span></div>
+            <div id="stocks-output" class="result-region" role="region" aria-label="Stock search results" aria-live="polite">
+              <div class="empty-state"><span>⌕</span><strong>Find a company or ticker</strong><p>Results include company details and the latest available closing price.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-stock-history" data-panel="stock-history" aria-labelledby="stock-history-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">HISTORIC MARKET DATA</p><h2 id="stock-history-title">Price history</h2><p>View the daily open, close, high, and low values recorded for a selected stock.</p></div><span class="section-icon" aria-hidden="true">↗</span></div>
+            <form class="filter-form compact-form" id="stock-history-form">
+              <label>Ticker symbol<input name="ticker" id="history-ticker" required maxlength="10" placeholder="e.g. AAPL" autocomplete="off"></label>
+              <label>Number of trading days<input name="days" type="number" min="1" max="365" value="30" required></label>
+              <button class="button button-primary" type="submit">Load price history <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="stock-history-output" class="result-region" role="region" aria-label="Stock price history" aria-live="polite">
+              <div class="empty-state"><span>↗</span><strong>Select a stock</strong><p>Search stocks and choose “View history” to load its price records.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-portfolio" data-panel="portfolio" aria-labelledby="portfolio-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h2 id="portfolio-title">Portfolio</h2><p>Review cash balance, holdings, market value, and unrealized returns for an account.</p></div><span class="section-icon" aria-hidden="true">▤</span></div>
+            <form class="filter-form compact-form" id="portfolio-form">
+              <label>Account email<input name="email" type="email" required value="alice@example.com" placeholder="name@example.com"></label>
+              <button class="button button-primary" type="submit">View portfolio <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="portfolio-output" class="result-region" role="region" aria-label="Portfolio results" aria-live="polite">
+              <div class="empty-state"><span>▤</span><strong>Portfolio overview</strong><p>Enter an account email to load its current portfolio from the database.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-transactions" data-panel="transactions" aria-labelledby="transactions-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h2 id="transactions-title">Trade history</h2><p>Filter simulated trades by account, ticker, or transaction type.</p></div><span class="section-icon" aria-hidden="true">↔</span></div>
+            <form class="filter-form" id="transactions-form">
+              <label>Account email<input name="email" type="email" required value="alice@example.com"></label>
+              <label>Ticker (optional)<input name="ticker" maxlength="10" placeholder="Any ticker"></label>
+              <label>Type<select name="type"><option value="">All trades</option><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
+              <button class="button button-primary" type="submit">Load history <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="transactions-output" class="result-region" role="region" aria-label="Transaction history" aria-live="polite">
+              <div class="empty-state"><span>↔</span><strong>Your trade activity</strong><p>Choose an account to view its recent transactions.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-financials" data-panel="financials" aria-labelledby="financials-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">FUNDAMENTAL RESEARCH</p><h2 id="financials-title">Company financials</h2><p>Compare annual revenue totals across sectors or inspect one company’s year-over-year growth.</p></div><span class="section-icon" aria-hidden="true">▥</span></div>
+            <form class="filter-form" id="financials-form">
+              <label>Fiscal year<select name="fiscal_year" id="financial-year"><option value="">Latest available</option></select></label>
+              <label>Currency<input name="currency" type="text" value="USD" maxlength="3" pattern="[A-Za-z]{3}" required></label>
+              <label>Minimum companies per sector<input name="min_companies" type="number" min="1" value="1" required></label>
+              <label>Company growth<select name="company_id" id="financial-company"><option value="">No company selected</option></select></label>
+              <button class="button button-primary" type="submit">Compare financials <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="financials-output" class="result-region" role="region" aria-label="Company financial results" aria-live="polite">
+              <div class="empty-state"><span>▥</span><strong>Annual revenue comparison</strong><p>Choose filters to compare sectors and view a company’s revenue history.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-analyses" data-panel="analyses" aria-labelledby="analyses-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">PREDICTIVE INSIGHTS</p><h2 id="analyses-title">AI analyses</h2><p>Filter the stored predictions by recommendation, model accuracy, and company sector.</p></div><span class="section-icon" aria-hidden="true">✳</span></div>
+            <form class="filter-form" id="analyses-form">
+              <label>Recommendation<select name="recommendation"><option value="">Any recommendation</option><option value="BUY">Buy</option><option value="HOLD">Hold</option><option value="SELL">Sell</option></select></label>
+              <label>Minimum model accuracy<input name="min_accuracy" type="number" min="0" max="1" step="0.05" value="0.70" required></label>
+              <label>Sector<select name="sector" id="analysis-sector"><option value="">All sectors</option></select></label>
+              <button class="button button-primary" type="submit">Find analyses <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="analyses-output" class="result-region" role="region" aria-label="AI analysis results" aria-live="polite">
+              <div class="empty-state"><span>✳</span><strong>Prediction research</strong><p>Set a minimum accuracy and load matching analyses.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-trade" data-panel="trade" aria-labelledby="trade-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">SIMULATED ORDER</p><h2 id="trade-title">Place a trade</h2><p>Submit a simulated buy or sell. Leave price blank to use the stock’s latest historic closing price.</p></div><span class="section-icon" aria-hidden="true">＋</span></div>
+            <div class="notice-box"><strong>Demo only</strong><span>This updates the simulated account balance, holdings, and transaction history in the database.</span></div>
+            <form class="form-card" id="trade-form">
+              <div class="form-grid">
+                <label>Account email<input name="email" type="email" required value="alice@example.com"></label>
+                <label>Ticker symbol<input name="ticker" required maxlength="10" placeholder="e.g. AAPL" autocomplete="off"></label>
+                <label>Action<select name="transaction_type" required><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
+                <label>Quantity<input name="quantity" type="number" min="0.000001" step="0.000001" required placeholder="Number of shares"></label>
+                <label>Price per share <span class="label-muted">optional</span><input name="price" type="number" min="0.0001" step="0.0001" placeholder="Use latest close"></label>
+              </div>
+              <button class="button button-primary" type="submit">Submit simulated trade <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="trade-output" class="result-region" role="region" aria-label="Trade confirmation" aria-live="polite">
+              <div class="empty-state"><span>＋</span><strong>Trade confirmation will appear here</strong><p>After submission, the updated account and recorded trade will be loaded for validation.</p></div>
+            </div>
+          </section>
+
+          <section class="view-panel" id="view-accounts" data-panel="accounts" aria-labelledby="accounts-title" hidden>
+            <div class="section-heading"><div><p class="eyebrow">ACCOUNT MANAGEMENT</p><h2 id="accounts-title">Accounts</h2><p>Search existing accounts or create a new simulated trading account.</p></div><span class="section-icon" aria-hidden="true">◎</span></div>
+            <div class="two-column">
+              <div class="sub-panel">
+                <div class="sub-panel-heading"><div><h3>Find an account</h3><p>Search by all or part of an email address.</p></div><span class="mini-icon">⌕</span></div>
+                <form class="inline-form" id="accounts-search-form"><label class="sr-only" for="account-search">Email search</label><input id="account-search" name="search" type="search" placeholder="Search email"><button class="button button-primary" type="submit">Search</button></form>
+                <div id="accounts-output" class="result-region compact-results" role="region" aria-label="Account search results" aria-live="polite"><div class="empty-state small-empty"><strong>Search accounts</strong><p>Matching accounts will appear here.</p></div></div>
+                <div id="account-detail-output" class="result-region compact-results" role="region" aria-label="Selected account details" aria-live="polite"></div>
+              </div>
+              <div class="sub-panel">
+                <div class="sub-panel-heading"><div><h3>Create an account</h3><p>New accounts require the API token shown above.</p></div><span class="mini-icon">＋</span></div>
+                <form class="form-card nested-form" id="account-create-form">
+                  <label>Email address<input name="email" type="email" required maxlength="255" placeholder="name@example.com"></label>
+                  <label>Password<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+                  <label>Role<select name="role_name" required><option value="TRADER">TRADER</option><option value="ADMIN">ADMIN</option><option value="Analyst">Analyst</option><option value="Trader">Trader</option><option value="Admin">Admin</option></select></label>
+                  <label>Starting cash balance<input name="balance" type="number" min="0" step="0.01" value="10000" required></label>
+                  <button class="button button-primary" type="submit">Create account <span aria-hidden="true">→</span></button>
+                </form>
+                <div id="account-create-output" class="result-region compact-results" role="region" aria-label="Account creation result" aria-live="polite"></div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="page-footer"><span>PredictaTrade · SE 3309 Assignment 4</span><span>All prices and trades are for demonstration only.</span></footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
