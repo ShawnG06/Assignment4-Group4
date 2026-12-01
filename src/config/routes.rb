@@ -1,7 +1,8 @@
 Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
-  root "home#index"
+ root to: redirect("/app.html")
+ get "api", to: "home#index"
 
   resources :stocks, only: %i[index show]
   resource :portfolio, only: :show
