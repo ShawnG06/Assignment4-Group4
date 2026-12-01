@@ -321,7 +321,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   bindForm("analyses-form", "analyses-output", async (form) => {
     const data = await apiRequest("/analyses?" + queryString(formValues(form)));
-    renderResponse("analyses-output", data);
+    renderResponse("analyses-output", {
+      filters: data.filters,
+      count: data.count,
+      analyses: data.analyses,
+    });
     updateSelect("analysis-sector", data.sectors);
   });
   bindForm("trade-form", "trade-output", async (form) => {
