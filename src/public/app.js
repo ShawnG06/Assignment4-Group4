@@ -1,188 +1,404 @@
 "use strict";
 
-const API_BASE = "";
-const tokenInput = document.getElementById("apiToken");
+const tokenInput = document.getElementById("api-token");
+const byId = (id) => document.getElementById(id);
+
+function formValues(form) {
+  return Object.fromEntries(
+    [...new FormData(form).entries()].map(([key, val]) => [
+      key,
+      String(val).trim(),
+    ]),
+  );
+}
+
+function queryString(values) {
+  const query = new URLSearchParams();
+  Object.entries(values).forEach(([key, val]) => {
+    if (val !== "") query.set(key, val);
+  });
+  return query.toString();
+}
 
 async function apiRequest(path, options = {}) {
-  const headers = {
-    Accept: "application/json",
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
-    ...(options.headers || {}),
-  };
-
+  const headers = { Accept: "application/json", ...(options.headers || {}) };
+  if (options.body) headers["Content-Type"] = "application/json";
   const token = tokenInput?.value.trim();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token) headers.Authorization = "Bearer " + token;
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const response = await fetch(path, { ...options, headers });
   const text = await response.text();
-
-  let data;
+  let data = {};
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    data = { message: text };
+    data = { error: text || "The server returned an unreadable response." };
   }
-
   if (!response.ok) {
     throw new Error(
-      data.error || data.message || `Request failed (${response.status})`,
+      data.error || data.message || "Request failed (" + response.status + ")",
     );
   }
-
   return data;
 }
 
-function showResult(elementId, data) {
-  const element = document.getElementById(elementId);
-  if (!element) return;
+const LABELS = {
+  tickersymbol: "Ticker",
+  companyname: "Company",
+  companyid: "Company ID",
+  tradingdate: "Date",
+  openingprice: "Open",
+  closingprice: "Close",
+  dailymax: "High",
+  dailymin: "Low",
+  price_date: "Price date",
+  fiscalyear: "Fiscal year",
+  modelaccuracy: "Model accuracy",
+  signeddate: "Signed date",
+  analysisuuid: "Analysis ID",
+  stock: "Stock details",
+  summary: "Portfolio summary",
+};
 
-  element.replaceChildren();
-  const pre = document.createElement("pre");
-  pre.textContent = JSON.stringify(data, null, 2);
-  element.appendChild(pre);
+const MONEY_KEY = /balance|value|price|amount|revenue|cost|total|^open|^close|dailymax|dailymin/i;
+const NUMERIC = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
+
+function label(key) {
+  if (LABELS[key]) return LABELS[key];
+  const words = key.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function showMessage(elementId, message, isError = false) {
-  const element = document.getElementById(elementId);
-  if (!element) return;
-
-  element.textContent = message;
-  element.classList.toggle("error", isError);
+function text(value, key = "") {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  if (/year|id$|uuid/i.test(key)) return String(value);
+  if (typeof value !== "boolean" && NUMERIC.test(String(value).trim())) {
+    const number = Number(value);
+    if (MONEY_KEY.test(key) && !/count|percent|accuracy|quantity|shares/i.test(key)) {
+      return number.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    }
+    return number.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+  return String(value);
 }
 
-function value(form, name, fallback = "") {
-  return new FormData(form).get(name)?.toString().trim() || fallback;
+function renderDetails(container, object) {
+  const grid = document.createElement("div");
+  grid.className = "metric-grid";
+  Object.entries(object)
+    .filter(([key]) => !/id$/i.test(key))
+    .forEach(([key, value]) => {
+      const card = document.createElement("div");
+      card.className = "metric-card";
+      const name = document.createElement("span");
+      name.textContent = label(key);
+      const content = document.createElement("strong");
+      content.textContent = text(value, key);
+      card.append(name, content);
+      grid.appendChild(card);
+    });
+  container.appendChild(grid);
 }
 
-function numberValue(form, name, fallback = 0) {
-  const parsed = Number(value(form, name, String(fallback)));
-  return Number.isFinite(parsed) ? parsed : fallback;
+function renderTable(container, rows) {
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "helper-text";
+    empty.textContent = "No matching records.";
+    container.appendChild(empty);
+    return;
+  }
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  const wrap = document.createElement("div");
+  wrap.className = "table-wrap";
+  const table = document.createElement("table");
+  table.className = "data-table";
+  const head = table.createTHead().insertRow();
+  columns.forEach((column) => {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label(column);
+    head.appendChild(cell);
+  });
+  const body = table.createTBody();
+  rows.forEach((row) => {
+    const tr = body.insertRow();
+    columns.forEach((column) => {
+      const cell = tr.insertCell();
+      cell.textContent = text(row[column], column);
+    });
+  });
+  wrap.appendChild(table);
+  container.appendChild(wrap);
 }
 
-function handleForm(formId, onSubmit) {
-  const form = document.getElementById(formId);
-  if (!form) return;
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    try {
-      await onSubmit(form);
-    } catch (error) {
-      const outputId = form.dataset.output;
-      if (outputId) showMessage(outputId, error.message, true);
-      else window.alert(error.message);
+function renderResponse(id, data) {
+  const container = byId(id);
+  if (!container) return;
+  container.replaceChildren();
+  if (data && Array.isArray(data.stocks)) {
+    const count = byId("stocks-count");
+    if (count) count.textContent = data.count + " matching stock(s)";
+    const rows = data.stocks.map((stock) => ({ ...stock }));
+    const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    const table = document.createElement("table");
+    table.className = "data-table";
+    const head = table.createTHead().insertRow();
+    [...columns, "history"].forEach((column) => {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent =
+        column === "history" ? "Action" : label(column);
+      head.appendChild(cell);
+    });
+    const body = table.createTBody();
+    rows.forEach((row) => {
+      const tr = body.insertRow();
+      columns.forEach((column) => {
+        const cell = tr.insertCell();
+        cell.textContent = text(row[column], column);
+      });
+      const actionCell = tr.insertCell();
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "link-button";
+      button.textContent = "View history";
+      button.addEventListener("click", () => {
+        byId("history-ticker").value = row.tickersymbol || "";
+        showView("stock-history");
+        byId("stock-history-form").requestSubmit();
+      });
+      actionCell.appendChild(button);
+    });
+    wrap.appendChild(table);
+    container.appendChild(wrap);
+    return;
+  }
+  Object.entries(data || {}).forEach(([key, value]) => {
+    if (Array.isArray(value)) {
+      const heading = document.createElement("h3");
+      heading.textContent = label(key);
+      container.appendChild(heading);
+      renderTable(container, value);
+    } else if (value && typeof value === "object") {
+      const heading = document.createElement("h3");
+      heading.textContent = label(key);
+      container.appendChild(heading);
+      renderDetails(container, value);
+    } else {
+      const line = document.createElement("p");
+      line.className = "helper-text";
+      line.textContent = label(key) + ": " + text(value, key);
+      container.appendChild(line);
     }
   });
+}
+
+function showError(id, error) {
+  const container = byId(id);
+  if (!container) return;
+  container.replaceChildren();
+  const message = document.createElement("div");
+  message.className = "error-card";
+  message.setAttribute("role", "alert");
+  message.textContent = error.message || String(error);
+  container.appendChild(message);
+}
+
+function bindForm(formId, outputId, handler) {
+  const form = byId(formId);
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      await handler(form);
+    } catch (error) {
+      showError(outputId, error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+}
+
+function updateSelect(id, values, labelFor) {
+  const select = byId(id);
+  if (!select || !Array.isArray(values)) return;
+  const selected = select.value;
+  const first = select.options[0];
+  select.replaceChildren(first);
+  values.forEach((item) => {
+    const option = document.createElement("option");
+    option.value = typeof item === "object" ? item.companyid : item;
+    option.textContent = labelFor ? labelFor(item) : String(item);
+    select.appendChild(option);
+  });
+  if ([...select.options].some((option) => option.value === selected))
+    select.value = selected;
+}
+
+function showView(name) {
+  document.querySelectorAll(".view-panel").forEach((panel) => {
+    const active = panel.dataset.panel === name;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  });
+  document.querySelectorAll(".nav-link").forEach((link) => {
+    const active = link.dataset.view === name;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  const title = document.querySelector('.nav-link[data-view="' + name + '"]');
+  const breadcrumb = byId("current-page-name");
+  if (title && breadcrumb) breadcrumb.textContent = title.textContent.trim();
+  byId("sidebar")?.classList.remove("open");
+  byId("menu-toggle")?.setAttribute("aria-expanded", "false");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  handleForm("stockSearchForm", async (form) => {
-    const ticker = value(form, "ticker").toUpperCase();
-    if (!ticker) throw new Error("Enter a stock ticker.");
-
-    const result = await apiRequest(`/stocks/${encodeURIComponent(ticker)}`);
-    showResult("stockResults", result);
+  document.querySelectorAll(".nav-link").forEach((link) => {
+    link.addEventListener("click", () => showView(link.dataset.view));
+  });
+  byId("menu-toggle")?.addEventListener("click", () => {
+    const sidebar = byId("sidebar");
+    const open = sidebar.classList.toggle("open");
+    byId("menu-toggle").setAttribute("aria-expanded", String(open));
+  });
+  document.querySelectorAll("[data-use-demo]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll('input[name="email"]').forEach((input) => {
+        input.value = button.dataset.useDemo;
+      });
+      showView("portfolio");
+      byId("portfolio-form").requestSubmit();
+    });
   });
 
-  handleForm("priceHistoryForm", async (form) => {
-    const ticker = value(form, "ticker").toUpperCase();
-    const days = numberValue(form, "days", 30);
-    if (!ticker) throw new Error("Enter a stock ticker.");
-
-    const result = await apiRequest(
-      `/stocks/${encodeURIComponent(ticker)}?days=${encodeURIComponent(days)}`,
+  bindForm("stocks-form", "stocks-output", async (form) => {
+    const data = await apiRequest("/stocks?" + queryString(formValues(form)));
+    renderResponse("stocks-output", data);
+    updateSelect("stock-sector", data.sectors);
+    updateSelect("stock-exchange", data.exchanges);
+  });
+  bindForm("stock-history-form", "stock-history-output", async (form) => {
+    const values = formValues(form);
+    const data = await apiRequest(
+      "/stocks/" +
+        encodeURIComponent(values.ticker.toUpperCase()) +
+        "?" +
+        queryString({ days: values.days }),
     );
-    showResult("historyResults", result);
+    renderResponse("stock-history-output", data);
   });
-
-  handleForm("portfolioForm", async () => {
-    const result = await apiRequest("/portfolio");
-    showResult("portfolioResults", result);
-  });
-
-  handleForm("transactionsForm", async () => {
-    const result = await apiRequest("/transactions");
-    showResult("transactionsResults", result);
-  });
-
-  handleForm("financialsForm", async (form) => {
-    const ticker = value(form, "ticker").toUpperCase();
-    if (!ticker) throw new Error("Enter a stock ticker.");
-
-    const result = await apiRequest(
-      `/financials/${encodeURIComponent(ticker)}`,
+  bindForm("portfolio-form", "portfolio-output", async (form) => {
+    renderResponse(
+      "portfolio-output",
+      await apiRequest("/portfolio?" + queryString(formValues(form))),
     );
-    showResult("financialsResults", result);
   });
-
-  handleForm("analysesForm", async () => {
-    const result = await apiRequest("/analyses");
-    showResult("analysesResults", result);
+  bindForm("transactions-form", "transactions-output", async (form) => {
+    renderResponse(
+      "transactions-output",
+      await apiRequest("/transactions?" + queryString(formValues(form))),
+    );
   });
-
-  handleForm("tradeForm", async (form) => {
-    if (!tokenInput?.value.trim()) {
-      throw new Error("Enter your API token before placing a trade.");
-    }
-
-    const trade = {
-      ticker: value(form, "ticker").toUpperCase(),
-      side: value(form, "side"),
-      quantity: numberValue(form, "quantity"),
-      price: numberValue(form, "price"),
-    };
-
-    if (!trade.ticker) throw new Error("Enter a stock ticker.");
-    if (!trade.side) throw new Error("Choose buy or sell.");
-    if (trade.quantity <= 0)
-      throw new Error("Quantity must be greater than zero.");
-    if (trade.price <= 0) throw new Error("Price must be greater than zero.");
-
+  bindForm("financials-form", "financials-output", async (form) => {
+    const data = await apiRequest(
+      "/financials?" + queryString(formValues(form)),
+    );
+    renderResponse("financials-output", data);
+    updateSelect("financial-year", data.fiscal_years);
+    updateSelect(
+      "financial-company",
+      data.companies,
+      (company) => company.companyname + " (" + company.sector + ")",
+    );
+  });
+  bindForm("analyses-form", "analyses-output", async (form) => {
+    const data = await apiRequest("/analyses?" + queryString(formValues(form)));
+    renderResponse("analyses-output", data);
+    updateSelect("analysis-sector", data.sectors);
+  });
+  bindForm("trade-form", "trade-output", async (form) => {
+    if (!tokenInput?.value.trim())
+      throw new Error("Enter the configured API_TOKEN before placing a trade.");
+    const values = formValues(form);
+    if (values.price === "") delete values.price;
     const result = await apiRequest("/trades", {
       method: "POST",
-      body: JSON.stringify(trade),
+      body: JSON.stringify(values),
     });
-
-    showResult("tradeResults", result);
-
-    // Refresh the portfolio and transaction history after the trade.
+    renderResponse("trade-output", result);
+    const accountQuery = queryString({ email: values.email });
+    const transactionsQuery = queryString({
+      email: values.email,
+      ticker: "",
+      type: "",
+    });
     const [portfolio, transactions] = await Promise.all([
-      apiRequest("/portfolio"),
-      apiRequest("/transactions"),
+      apiRequest("/portfolio?" + accountQuery),
+      apiRequest("/transactions?" + transactionsQuery),
     ]);
-
-    showResult("portfolioResults", portfolio);
-    showResult("transactionsResults", transactions);
+    renderResponse("portfolio-output", portfolio);
+    renderResponse("transactions-output", transactions);
   });
-
-  handleForm("accountForm", async (form) => {
-    if (!tokenInput?.value.trim()) {
-      throw new Error("Enter your API token before creating an account.");
-    }
-
-    const account = {
-      name: value(form, "name"),
-      account_type: value(form, "account_type"),
-    };
-
-    if (!account.name) throw new Error("Enter an account name.");
-
+  bindForm("accounts-search-form", "accounts-output", async (form) => {
+    const data = await apiRequest("/accounts?" + queryString(formValues(form)));
+    const output = byId("accounts-output");
+    output.replaceChildren();
+    renderTable(output, data.accounts || []);
+    output.querySelectorAll("tbody tr").forEach((row, index) => {
+      const account = data.accounts[index];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "link-button";
+      button.textContent = "View account";
+      button.addEventListener("click", async () => {
+        try {
+          renderResponse(
+            "account-detail-output",
+            await apiRequest("/accounts/" + encodeURIComponent(account.email)),
+          );
+        } catch (error) {
+          showError("account-detail-output", error);
+        }
+      });
+      row.insertCell().appendChild(button);
+      const header = output.querySelector("thead tr");
+      if (header && !header.dataset.actionAdded) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = "Action";
+        header.appendChild(th);
+        header.dataset.actionAdded = "true";
+      }
+    });
+  });
+  bindForm("account-create-form", "account-create-output", async (form) => {
+    if (!tokenInput?.value.trim())
+      throw new Error(
+        "Enter the configured API_TOKEN before creating an account.",
+      );
+    const values = formValues(form);
     const result = await apiRequest("/accounts", {
       method: "POST",
-      body: JSON.stringify(account),
+      body: JSON.stringify(values),
     });
-
-    showResult("accountResults", result);
+    renderResponse("account-create-output", result);
+    const accounts = await apiRequest(
+      "/accounts?" + queryString({ search: values.email }),
+    );
+    const output = byId("accounts-output");
+    output.replaceChildren();
+    renderTable(output, accounts.accounts || []);
   });
 
-  const loadAccountsButton = document.getElementById("loadAccounts");
-  loadAccountsButton?.addEventListener("click", async () => {
-    try {
-      const result = await apiRequest("/accounts");
-      showResult("accountResults", result);
-    } catch (error) {
-      showMessage("accountResults", error.message, true);
-    }
-  });
+  byId("stocks-form").requestSubmit();
+  byId("financials-form").requestSubmit();
+  byId("analyses-form").requestSubmit();
 });

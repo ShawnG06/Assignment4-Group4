@@ -491,6 +491,11 @@ button:focus-visible {
     display: none;
   }
 
+  .sidebar.open {
+    display: flex;
+    z-index: 4;
+  }
+
   .main-content {
     margin-left: 0;
   }
